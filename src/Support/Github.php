@@ -13,7 +13,8 @@ readonly class Github
     private string $token;
 
     /**
-     * @param  string  ...$args  [0] = url, [1] = token or [0] = owner, [1] = repo, [2] = token
+     * @param string ...$args [0] = url, [1] = token or [0] = owner, [1] = repo, [2] = token
+     *
      * @throws RuntimeException
      */
     public function __construct(string ...$args)
@@ -26,7 +27,7 @@ readonly class Github
             if ($url === false || !isset($url['host']) || $url['host'] !== 'github.com') {
                 throw new RuntimeException('Invalid github url');
             }
-            $path = explode('/', $url['path']);
+            $path = explode('/', $url['path'] ?? '');
             if (count($path) !== 3) {
                 throw new RuntimeException('Invalid github url');
             }
@@ -54,6 +55,6 @@ readonly class Github
         } catch (Exception) {
             return false;
         }
-        return !isset($response['message']);
+        return !is_array($response) || !isset($response['message']);
     }
 }

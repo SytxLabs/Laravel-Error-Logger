@@ -2,10 +2,10 @@
 
 namespace SytxLabs\ErrorLogger\Enums;
 
-use BackedEnum;
 use Carbon\CarbonInterface;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Collection;
+use SytxLabs\ErrorLogger\Support\Config;
 
 enum EmailLimitSentInterval: string
 {
@@ -18,11 +18,7 @@ enum EmailLimitSentInterval: string
 
     public static function active(): self
     {
-        $v = config('error-logger.email.limit_sent.interval_type', EmailLimitSentInterval::DAY->value);
-        if ($v instanceof BackedEnum) {
-            $v = $v->value;
-        }
-        return self::tryFrom($v) ?? self::DAY;
+        return self::tryFrom(Config::string('error-logger.email.limit_sent.interval_type', self::DAY->value)) ?? self::DAY;
     }
 
     private function path(): string
@@ -30,10 +26,10 @@ enum EmailLimitSentInterval: string
         return storage_path('logs/error-logger-email-limit-sent.lock');
     }
 
-    public function subNow($now = null): CarbonInterface
+    public function subNow(?CarbonInterface $now = null): CarbonInterface
     {
         $now ??= now();
-        $interval = ((int) config('error-logger.email.limit_sent.interval', 1)) - 1;
+        $interval = Config::int('error-logger.email.limit_sent.interval', 1) - 1;
         if ($interval < 0) {
             $interval = 0;
         }
@@ -49,16 +45,16 @@ enum EmailLimitSentInterval: string
 
     public function isExited(): bool
     {
-        if (!config('error-logger.email.limit_sent.enabled', false)) {
+        if (!Config::bool('error-logger.email.limit_sent.enabled')) {
             return false;
         }
         $sentTimestamps = $this->collect();
-        return $sentTimestamps->count() >= ((int) config('error-logger.email.limit_sent.max_sent', 500));
+        return $sentTimestamps->count() >= Config::int('error-logger.email.limit_sent.max_sent', 500);
     }
 
     public function sendEmergencyLog(): bool
     {
-        if (!config('error-logger.email.limit_sent.enabled', false)) {
+        if (!Config::bool('error-logger.email.limit_sent.enabled')) {
             return false;
         }
         if (!$this->isExited()) {
@@ -71,14 +67,18 @@ enum EmailLimitSentInterval: string
                 return false;
             }
         }
-        $fs->put($path, now()->getTimestamp());
+        $fs->put($path, (string) now()->getTimestamp());
         return true;
     }
 
-    /** @noinspection PhpUnhandledExceptionInspection */
+    /**
+     * @return Collection<int, int>
+     *
+     * @noinspection PhpUnhandledExceptionInspection
+     */
     public function collect(): Collection
     {
-        if (!config('error-logger.email.limit_sent.enabled', false)) {
+        if (!Config::bool('error-logger.email.limit_sent.enabled')) {
             return collect();
         }
         $fs = new Filesystem();
@@ -86,7 +86,7 @@ enum EmailLimitSentInterval: string
             return collect();
         }
         $timestamps = collect(explode(PHP_EOL, rescue(fn () => $fs->get($this->path()), '', false)))
-            ->filter(static fn ($line) => (trim($line ?? '') !== '') && is_numeric(trim($line)))
+            ->filter(static fn ($line) => (trim($line) !== '') && is_numeric(trim($line)))
             ->map(fn ($line) => (int) trim($line))->filter(fn ($timestamp) => $timestamp > ($this->subNow()->getTimestamp()));
         $fs->put($this->path(), $timestamps->implode(PHP_EOL));
         return $timestamps;
@@ -94,14 +94,14 @@ enum EmailLimitSentInterval: string
 
     public function recordSent(): void
     {
-        if (!config('error-logger.email.limit_sent.enabled', false)) {
+        if (!Config::bool('error-logger.email.limit_sent.enabled')) {
             return;
         }
         $fs = new Filesystem();
         $timestamps = collect();
         if ($fs->exists($this->path())) {
             $timestamps = collect(explode(PHP_EOL, rescue(fn () => $fs->get($this->path()), '', false)))
-                ->filter(static fn ($line) => (trim($line ?? '') !== '') && is_numeric(trim($line)))
+                ->filter(static fn ($line) => (trim($line) !== '') && is_numeric(trim($line)))
                 ->map(fn ($line) => (int) trim($line))->filter(fn ($timestamp) => $timestamp > ($this->subNow()->getTimestamp()));
         }
         $timestamps->push(now()->getTimestamp());

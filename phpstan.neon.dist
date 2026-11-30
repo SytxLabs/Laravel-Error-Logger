@@ -1,0 +1,21 @@
+includes:
+    - ./vendor/larastan/larastan/extension.neon
+    - ./vendor/nesbot/carbon/extension.neon
+    - ./vendor/phpstan/phpstan-strict-rules/rules.neon
+
+parameters:
+    checkUnionTypes: true
+    editorUrl: 'phpstorm://open?file=%%file%%&line=%%line%%'
+    ignoreErrors:
+        - # PHPUnit assertions are conventionally called via $this->assert*().
+            identifier: staticMethod.dynamicCall
+            messages:
+                - '#^Dynamic call to static method PHPUnit\\Framework\\Assert::\w+\(\)\.$#'
+    level: 9
+    phpVersion: 80200
+    paths:
+        - src
+        - config
+        - tests
+    excludePaths:
+        - tests/logs (?)

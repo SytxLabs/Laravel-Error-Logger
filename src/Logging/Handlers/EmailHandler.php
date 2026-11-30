@@ -21,6 +21,7 @@ use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\Email;
 use SytxLabs\ErrorLogger\Enums\EmailLimitSentInterval;
 use SytxLabs\ErrorLogger\Enums\ErrorLogEmailPriority;
+use SytxLabs\ErrorLogger\Support\Config;
 use SytxLabs\ErrorLogger\Support\FormatterResolver;
 
 class EmailHandler implements HandlerInterface, ProcessableHandlerInterface
@@ -36,9 +37,8 @@ class EmailHandler implements HandlerInterface, ProcessableHandlerInterface
             $this->handler = new NoopHandler();
             return;
         }
-        $email = new Email();
-        $email = $this->setRecipient($email);
-        if ($email === null || empty($email->getTo()) || count($email->getTo()) < 1) {
+        $email = $this->setRecipient(new Email());
+        if ($email === null) {
             $this->handler = new NoopHandler();
             return;
         }
@@ -48,8 +48,7 @@ class EmailHandler implements HandlerInterface, ProcessableHandlerInterface
             if ($this->limitSentInterval->sendEmergencyLog()) {
                 $email = $this->setFrom($email);
                 $email = $this->setReplyTo($email)->subject('Error Logger Email Limit Exceeded')->priority(ErrorLogEmailPriority::High->getPriority());
-                $driver = config('error-logger.email.drive') ?? config('mail.default', 'log');
-                $mailHandler = new SymfonyMailerHandler(Mail::driver($driver)->getSymfonyTransport(), $email, Level::Critical);
+                $mailHandler = new SymfonyMailerHandler(Mail::driver($this->driver())->getSymfonyTransport(), $email, Level::Critical);
                 $mailHandler->setFormatter($this->formatter());
                 $handler = new WhatFailureGroupHandler([new FingersCrossedHandler($mailHandler, new ErrorLevelActivationStrategy(Level::Critical))]);
                 $handler->handle(new LogRecord(
@@ -58,10 +57,10 @@ class EmailHandler implements HandlerInterface, ProcessableHandlerInterface
                     level: Level::Critical,
                     message: 'The email limit for error logging has been exceeded. Further emails will be suppressed until the limit interval resets.',
                     context: [
-                        'limit' => ((int) config('error-logger.email.limit_sent.max_sent', 500)),
+                        'limit' => Config::int('error-logger.email.limit_sent.max_sent', 500),
                         'now' => $this->limitSentInterval->collect()->count(),
                         'interval_type' => $this->limitSentInterval->value,
-                        'interval' => ((int) config('error-logger.email.limit_sent.interval', 1)),
+                        'interval' => Config::int('error-logger.email.limit_sent.interval', 1),
                     ],
                     extra: []
                 ));
@@ -69,9 +68,9 @@ class EmailHandler implements HandlerInterface, ProcessableHandlerInterface
             return;
         }
         $email = $this->setFrom($email);
-        $email = $this->setReplyTo($email)->subject(Str::limit($subject, config('error-logger.email.max_subject_length', 75)))
-            ->priority((ErrorLogEmailPriority::tryFrom(config('error-logger.email.priority', ErrorLogEmailPriority::Normal->value)) ?? ErrorLogEmailPriority::Normal)->getPriority());
-        $driver = config('error-logger.email.drive') ?? config('mail.default', 'log');
+        $email = $this->setReplyTo($email)->subject(Str::limit($subject, Config::int('error-logger.email.max_subject_length', 75)))
+            ->priority((ErrorLogEmailPriority::tryFrom(Config::string('error-logger.email.priority', ErrorLogEmailPriority::Normal->value)) ?? ErrorLogEmailPriority::Normal)->getPriority());
+        $driver = $this->driver();
         if ($driver === 'log') {
             $this->handler = new NoopHandler();
             return;
@@ -115,49 +114,61 @@ class EmailHandler implements HandlerInterface, ProcessableHandlerInterface
         return FormatterResolver::resolve(config('error-logger.email.formatter'), static fn () => new HtmlFormatter('Y-m-d H:i:s'));
     }
 
+    private function driver(): string
+    {
+        return Config::string('error-logger.email.drive', Config::string('mail.default', 'log'));
+    }
+
     private function setRecipient(Email $email): ?Email
     {
-        $recipient = config('error-logger.email.to', []);
-        if (is_string($recipient) && !empty($recipient)) {
-            $recipient = array_map('trim', preg_split('/[;,]/', $recipient) ?? [$recipient]);
+        $recipients = config('error-logger.email.to', []);
+        if (is_string($recipients)) {
+            $parts = preg_split('/[;,]/', $recipients);
+            $recipients = $parts === false ? [$recipients] : $parts;
         }
-        if (empty($recipient) || count($recipient) < 1 || empty($recipient[0] ?? null)) {
+        if (!is_array($recipients)) {
             return null;
         }
-        foreach ($recipient as $to) {
-            if (!is_array($to) || !array_key_exists('address', $to)) {
-                $to = ['address' => $to];
+        foreach ($recipients as $recipient) {
+            $address = $this->toAddress($recipient);
+            if ($address !== null) {
+                $email->addTo($address);
             }
-            $email->addTo(new Address($to['address'], $to['name'] ?? ''));
         }
-        return $email;
+        return $email->getTo() === [] ? null : $email;
     }
 
     private function setFrom(Email $email): Email
     {
-        $from = config('error-logger.email.from', []);
-        if (is_string($from) && !empty($from)) {
-            $from = ['address' => trim($from)];
-        }
-        if (!empty($from['address'])) {
-            $email->from(new Address(trim($from['address']), trim($from['name'] ?? '')));
-        } else {
-            $email->from(new Address(config('mail.from.address', ''), config('mail.from.name', '')));
-        }
-        return $email;
+        return $email->from($this->toAddress(config('error-logger.email.from')) ?? $this->defaultSender());
     }
 
     private function setReplyTo(Email $email): Email
     {
-        $replyTo = config('error-logger.email.reply_to', []);
-        if (is_string($replyTo) && !empty($replyTo)) {
-            $replyTo = ['address' => trim($replyTo)];
+        return $email->replyTo($this->toAddress(config('error-logger.email.reply_to')) ?? $this->defaultSender());
+    }
+
+    private function defaultSender(): Address
+    {
+        return new Address(Config::string('mail.from.address'), Config::string('mail.from.name'));
+    }
+
+    /**
+     * Accepts "mail@example.com" or ['address' => 'mail@example.com', 'name' => 'Name'].
+     */
+    private function toAddress(mixed $value): ?Address
+    {
+        if (is_string($value)) {
+            $value = ['address' => $value];
         }
-        if (!empty($replyTo['address'])) {
-            $email->replyTo(new Address(trim($replyTo['address']), trim($replyTo['name'] ?? '')));
-        } else {
-            $email->replyTo(new Address(config('mail.from.address', ''), config('mail.from.name', '')));
+        if (!is_array($value)) {
+            return null;
         }
-        return $email;
+        $address = $value['address'] ?? null;
+        if (!is_string($address) || trim($address) === '') {
+            return null;
+        }
+        $name = $value['name'] ?? null;
+        return new Address(trim($address), is_string($name) ? trim($name) : '');
     }
 }

@@ -4,24 +4,25 @@ namespace SytxLabs\ErrorLogger\Logging\Monolog;
 
 use Illuminate\Support\Arr;
 use InvalidArgumentException;
-use Monolog\DateTimeImmutable;
 use Monolog\Handler\HandlerInterface;
 use Monolog\Handler\ProcessableHandlerInterface;
 use Monolog\Handler\ProcessableHandlerTrait;
+use Monolog\JsonSerializableDateTimeImmutable;
 use Monolog\Level;
-use Monolog\Logger;
 use Monolog\LogRecord;
 use Psr\Log\AbstractLogger;
 use RuntimeException;
 use Stringable;
 use SytxLabs\ErrorLogger\Enums\ErrorLogType;
+use SytxLabs\ErrorLogger\Logging\LogManager;
+use SytxLabs\ErrorLogger\Support\Config;
 
 class ErrorLogHandler extends AbstractLogger implements HandlerInterface, ProcessableHandlerInterface
 {
     use ProcessableHandlerTrait;
 
     /**
-     * @var HandlerInterface[] $handlers
+     * @var HandlerInterface[]
      */
     private array $handlers;
 
@@ -32,19 +33,19 @@ class ErrorLogHandler extends AbstractLogger implements HandlerInterface, Proces
             throw new InvalidArgumentException('Invalid error log type');
         }
         $replacements = collect([
-            'APP_NAME' => config('app.name'),
-            'APP_BASEURL' => config('app.url'),
+            'APP_NAME' => Config::string('app.name'),
+            'APP_BASEURL' => Config::string('app.url'),
         ]);
         $subject = str_replace($replacements->keys()->map(fn ($k) => '{{' . $k . '}}')->all(), $replacements->values()->all(), '{{APP_NAME}} [%datetime%] %channel%.%level_name%: %message%');
         $this->handlers = [];
         foreach (Arr::wrap($types) as $type) {
             if (!($type instanceof ErrorLogType)) {
-                $type = ErrorLogType::tryFrom($type);
+                $type = is_string($type) ? ErrorLogType::tryFrom($type) : null;
             }
             if ($type === null) {
                 continue;
             }
-            $this->handlers[$type->value] = $type->getHandler($subject, Logger::toMonologLevel(Level::fromName(config('error-logger.' . $type->value . '.level', config('error-logger.level', 'debug')))));
+            $this->handlers[$type->value] = $type->getHandler($subject, LogManager::toMonologLevel(Config::string('error-logger.' . $type->value . '.level', Config::string('error-logger.level', 'debug'))));
         }
         if (count($this->handlers) === 0) {
             throw new InvalidArgumentException('No valid error log types');
@@ -99,13 +100,17 @@ class ErrorLogHandler extends AbstractLogger implements HandlerInterface, Proces
         unset($this->handlers);
     }
 
+    /**
+     * @param array<mixed> $context
+     * @param array<mixed> $extra
+     */
     public function log($level, string|Stringable $message, array $context = [], array $extra = [], mixed $formatted = null, ?int $deduplicate = null): void
     {
-        if (!is_string($message) && !($message instanceof Stringable)) {
-            throw new InvalidArgumentException('Invalid message');
+        if (!$level instanceof Level && !is_int($level) && !is_string($level)) {
+            throw new InvalidArgumentException('Level must be an int, string or ' . Level::class . ', ' . get_debug_type($level) . ' given.');
         }
         $this->handle(
-            new LogRecord(new DateTimeImmutable(true), config('app.env', 'local'), $level, $message, $context, $extra, $formatted),
+            new LogRecord(new JsonSerializableDateTimeImmutable(true), Config::string('app.env', 'local'), LogManager::toMonologLevel($level), (string) $message, $context, $extra, $formatted),
             $deduplicate
         );
     }
@@ -150,6 +155,9 @@ class ErrorLogHandler extends AbstractLogger implements HandlerInterface, Proces
             return false;
         }
         $store = file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+        if ($store === false) {
+            return false;
+        }
 
         $timestampValidity = $record->datetime->getTimestamp();
         $expectedMessage = preg_replace('{[\r\n].*}', '', $record->message);
@@ -227,10 +235,19 @@ class ErrorLogHandler extends AbstractLogger implements HandlerInterface, Proces
             'level' => 'debug',
             'path' => storage_path('logs/deduplication.log'),
         ];
-        $deduplicateConfig = config('error-logger.' . $handler . '.deduplicate', config('error-logger.deduplicate', []));
-        if (!is_array($deduplicateConfig)) {
+        $config = config('error-logger.' . $handler . '.deduplicate', config('error-logger.deduplicate', []));
+        if (!is_array($config)) {
             return $defaultConfig;
         }
-        return array_replace($defaultConfig, $deduplicateConfig);
+        $enabled = $config['enabled'] ?? null;
+        $interval = $config['interval'] ?? null;
+        $level = $config['level'] ?? null;
+        $path = $config['path'] ?? null;
+        return [
+            'enabled' => $enabled === null ? $defaultConfig['enabled'] : filter_var($enabled, FILTER_VALIDATE_BOOLEAN),
+            'interval' => is_numeric($interval) ? (int) $interval : $defaultConfig['interval'],
+            'level' => is_string($level) ? $level : $defaultConfig['level'],
+            'path' => is_string($path) && $path !== '' ? $path : $defaultConfig['path'],
+        ];
     }
 }

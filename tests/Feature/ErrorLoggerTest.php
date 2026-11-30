@@ -14,19 +14,19 @@ class ErrorLoggerTest extends TestCase
         return [ErrorLoggerServiceProvider::class];
     }
 
-    public function test_it_logs_working_debug(): void
+    public function testItLogsWorkingDebug(): void
     {
-        $logger = new LogManager($this->app);
+        $this->expectNotToPerformAssertions();
+        $logger = new LogManager(app());
 
         $logger->log(Level::Debug, 'message');
-        $this->assertTrue(true);
     }
 
-    public function test_it_logs_working_error(): void
+    public function testItLogsWorkingError(): void
     {
-        $logger = new LogManager($this->app);
+        $this->expectNotToPerformAssertions();
+        $logger = new LogManager(app());
 
         $logger->log(Level::Error, 'message');
-        $this->assertTrue(true);
     }
 }

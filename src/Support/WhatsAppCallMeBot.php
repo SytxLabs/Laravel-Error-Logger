@@ -13,6 +13,11 @@ readonly class WhatsAppCallMeBot
     {
     }
 
+    public function getNumber(): string
+    {
+        return $this->phoneNumber;
+    }
+
     public function send(string $text, ?string $phoneNumber = null): bool
     {
         if (str_contains($this->apiKey, ',')) {
