@@ -84,9 +84,9 @@ enum WebhookFormat: string
             throw new LogicException('The SimpleXML extension is required to send logs in XML format.');
         }
         $xml = new SimpleXMLElement('<record/>');
-        $xml->addChild('message', $record->message);
+        $xml->addChild('message', $this->escapeXml($record->message));
         $xml->addChild('time', $record->datetime->format('Y-m-d H:i:s'));
-        $xml->addChild('channel', $record->channel);
+        $xml->addChild('channel', $this->escapeXml($record->channel));
         $xml->addChild('level', $record->level->getName());
         $context = $xml->addChild('context');
         foreach ($record->context as $key => $value) {
