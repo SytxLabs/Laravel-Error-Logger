@@ -25,7 +25,10 @@ final class Config
     public static function bool(string $key, bool $default = false): bool
     {
         $value = self::scalar($key);
-        return $value === null ? $default : filter_var($value, FILTER_VALIDATE_BOOLEAN);
+        if ($value === null) {
+            return $default;
+        }
+        return filter_var($value, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) ?? $default;
     }
 
     /**

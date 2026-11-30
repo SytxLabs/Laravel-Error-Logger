@@ -90,17 +90,22 @@ enum WebhookFormat: string
         $xml->addChild('level', $record->level->getName());
         $context = $xml->addChild('context');
         foreach ($record->context as $key => $value) {
-            $context?->addChild((string) $key, $this->toXmlValue($value));
+            $context?->addChild((string) $key, $this->escapeXml($this->toXmlValue($value)));
         }
         $extra = $xml->addChild('extra');
         foreach ($record->extra as $key => $value) {
-            $extra?->addChild((string) $key, $this->toXmlValue($value));
+            $extra?->addChild((string) $key, $this->escapeXml($this->toXmlValue($value)));
         }
         $xmlString = $xml->asXML();
         if (!is_string($xmlString)) {
             throw new LogicException('Failed to convert XML to string.');
         }
         return $xmlString;
+    }
+
+    private function escapeXml(?string $value): ?string
+    {
+        return $value === null ? null : htmlspecialchars($value, ENT_XML1 | ENT_QUOTES, 'UTF-8');
     }
 
     private function toXmlValue(mixed $value): ?string
