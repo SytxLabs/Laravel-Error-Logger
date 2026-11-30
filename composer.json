@@ -37,21 +37,23 @@
     "ext-simplexml": "*"
   },
   "require": {
-    "php": "^8.2|^8.3|^8.4|^8.5",
+    "php": "^8.2|^8.3|^8.4|^8.5|^8.6",
     "psr/log": "^3",
-    "monolog/monolog": "^3",
+    "monolog/monolog": "^3.8.1",
     "illuminate/log": "^10|^11|^12|^13",
     "illuminate/mail": "^10|^11|^12|^13",
     "illuminate/support": "^10|^11|^12|^13",
     "symfony/mailer": "^6|^7|^8",
-    "guzzlehttp/guzzle": "^7.8",
-    "m4tthumphrey/php-gitlab-api": "^11.14|^12.0.0",
+    "guzzlehttp/guzzle": "^7.8|^8.0",
+    "m4tthumphrey/php-gitlab-api": "^11.14|^12.0",
     "symfony/http-client": "^7.0|^8.0"
   },
   "require-dev": {
+    "larastan/larastan": "^3.15",
     "orchestra/testbench": "^8.5|^9.1|^10|^11",
-    "portavice/laravel-pint-config": "^2.0",
-    "phpunit/phpunit": "^11.0|^12.0"
+    "phpstan/phpstan-strict-rules": "^2.1",
+    "phpunit/phpunit": "^11.0|^12.0",
+    "portavice/laravel-pint-config": "^2.0|^3.0"
   },
   "config": {
     "sort-packages": true,
@@ -69,6 +71,7 @@
   "scripts": {
     "cs": "pint --config vendor/portavice/laravel-pint-config/pint.json --test",
     "csfix": "pint --config vendor/portavice/laravel-pint-config/pint.json",
-    "test": "phpunit"
+    "test": "phpunit",
+    "stan": "phpstan analyse --memory-limit=1G"
   }
 }

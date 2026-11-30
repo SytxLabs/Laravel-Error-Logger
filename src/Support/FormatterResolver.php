@@ -3,6 +3,7 @@
 namespace SytxLabs\ErrorLogger\Support;
 
 use Monolog\Formatter\FormatterInterface;
+use Monolog\LogRecord;
 use ReflectionClass;
 use Throwable;
 
@@ -40,5 +41,14 @@ class FormatterResolver
         } catch (Throwable) {
         }
         return $default();
+    }
+
+    /**
+     * Formatters may return arrays (e.g. NormalizerFormatter); those are sent as JSON.
+     */
+    public static function formatAsString(FormatterInterface $formatter, LogRecord $record): string
+    {
+        $formatted = $formatter->format($record);
+        return is_string($formatted) ? $formatted : ((string) json_encode($formatted, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PARTIAL_OUTPUT_ON_ERROR));
     }
 }

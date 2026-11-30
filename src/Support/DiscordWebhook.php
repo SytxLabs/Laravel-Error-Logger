@@ -17,8 +17,8 @@ class DiscordWebhook
 
     public function __construct(string $url = '')
     {
-        $this->username = config('app.name', 'Error Logger');
-        $this->webhookUrl = $url === '' ? config('discord.webhook.defaultUrl') : $url;
+        $this->username = Config::string('app.name', 'Error Logger');
+        $this->webhookUrl = $url === '' ? Config::string('discord.webhook.defaultUrl') : $url;
     }
 
     public function setTxt(string $txt): self

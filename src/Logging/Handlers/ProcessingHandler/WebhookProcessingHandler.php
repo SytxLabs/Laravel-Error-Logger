@@ -9,11 +9,13 @@ use Monolog\Level;
 use Monolog\LogRecord;
 use Monolog\Utils;
 use SytxLabs\ErrorLogger\Enums\WebhookFormat;
+use SytxLabs\ErrorLogger\Support\Config;
 
 class WebhookProcessingHandler extends AbstractProcessingHandler
 {
-    protected string|null $url = null;
-    protected string|null $secretType = null;
+    protected ?string $url = null;
+    protected ?string $secretType = null;
+    /** @var list<string>|string|null */
     protected array|string|null $secret = null;
     protected string $method = 'POST';
     private WebhookFormat $format;
@@ -22,16 +24,21 @@ class WebhookProcessingHandler extends AbstractProcessingHandler
     public function __construct(int|Level|string $level, bool $bubble = true)
     {
         parent::__construct($level, $bubble);
-        $url = config('error-logger.webhook.url');
-        $this->secretType = config('error-logger.webhook.secret_type');
-        $this->secret = config('error-logger.webhook.secret');
-        $this->method = config('error-logger.webhook.method', 'POST');
-        $this->format = WebhookFormat::tryFrom(strtolower(config('error-logger.webhook.format', 'json'))) ?? WebhookFormat::Json;
-        if (trim($url ?? '') !== '') {
-            $this->url = $url;
-        } else {
+        $url = Config::string('error-logger.webhook.url');
+        if (trim($url) === '') {
             throw new InvalidArgumentException('Webhook URL is not set.');
         }
+        $this->url = $url;
+        $secretType = Config::string('error-logger.webhook.secret_type');
+        $this->secretType = $secretType === '' ? null : $secretType;
+        $secret = config('error-logger.webhook.secret');
+        $this->secret = match (true) {
+            is_string($secret) => $secret,
+            is_array($secret) => array_map(static fn (mixed $part): string => is_scalar($part) ? (string) $part : '', array_values($secret)),
+            default => null,
+        };
+        $this->method = Config::string('error-logger.webhook.method', 'POST');
+        $this->format = WebhookFormat::tryFrom(strtolower(Config::string('error-logger.webhook.format', 'json'))) ?? WebhookFormat::Json;
     }
 
     public function close(): void
@@ -46,14 +53,20 @@ class WebhookProcessingHandler extends AbstractProcessingHandler
 
     protected function write(LogRecord $record): void
     {
-        if (trim($this->url ?? '') === '') {
+        $url = $this->url;
+        if ($url === null || trim($url) === '') {
             throw new LogicException('Missing webhook url, the webhook can not be opened. This may be caused by a premature call to close().' . Utils::getRecordMessageForException($record));
         }
         $this->errorMessage = null;
         set_error_handler([$this, 'customErrorHandler']);
-        $this->format->send($this->url, $this->method, $this->secretType, $this->secret, $record);
-        if ($this->errorMessage !== null) {
-            throw new LogicException('Failed to send webhook: ' . $this->errorMessage . Utils::getRecordMessageForException($record));
+        try {
+            $this->format->send($url, $this->method, $this->secretType, $this->secret, $record);
+            // @phpstan-ignore notIdentical.alwaysFalse (customErrorHandler() sets it while send() runs)
+            if ($this->errorMessage !== null) {
+                throw new LogicException('Failed to send webhook: ' . $this->errorMessage . Utils::getRecordMessageForException($record));
+            }
+        } finally {
+            restore_error_handler();
         }
     }
 

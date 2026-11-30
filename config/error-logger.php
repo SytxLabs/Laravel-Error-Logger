@@ -8,7 +8,7 @@ return [
         'enabled' => true,
         'interval' => 60, // in seconds
         'level' => 'debug', // 'debug', 'info', 'notice', 'warning', 'error', 'critical', 'alert', 'emergency'
-        'path' => storage_path('logs/deduplicate.log'), // path to store deduplicate log can be null for no log
+        'path' => storage_path('logs/deduplicate.log'), // null falls back to storage/logs/deduplication.log
     ],
 
     'file' => [
@@ -18,7 +18,7 @@ return [
         //     'enabled' => true,
         //     'interval' => 60, // in seconds
         //     'level' => 'debug', // 'debug', 'info', 'notice', 'warning', 'error', 'critical', 'alert', 'emergency'
-        //     'path' => storage_path('logs/deduplicate.log'), // path to store deduplicate log can be null for no log
+        //     'path' => storage_path('logs/deduplicate.log'), // null falls back to storage/logs/deduplication.log
         // ],
         // 'formatter' => null, // Monolog formatter, see README (default: \Monolog\Formatter\LineFormatter)
     ],
@@ -31,7 +31,7 @@ return [
         //     'enabled' => true,
         //     'interval' => 60, // in seconds
         //     'level' => 'debug', // 'debug', 'info', 'notice', 'warning', 'error', 'critical', 'alert', 'emergency'
-        //     'path' => storage_path('logs/deduplicate.log'), // path to store deduplicate log can be null for no log
+        //     'path' => storage_path('logs/deduplicate.log'), // null falls back to storage/logs/deduplication.log
         // ],
         // 'formatter' => null, // Monolog formatter, see README (default: \Monolog\Formatter\LineFormatter)
     ],
@@ -56,7 +56,7 @@ return [
         'max_subject_length' => 75,
         'limit_sent' => [
             'enabled' => false,
-            'interval_type' => \SytxLabs\ErrorLogger\Enums\EmailLimitSentInterval::DAY->value,
+            'interval_type' => SytxLabs\ErrorLogger\Enums\EmailLimitSentInterval::DAY->value,
             'interval' => 1,
             'max_sent' => 500, // max emails to send in the interval
         ],
@@ -65,7 +65,7 @@ return [
         //     'enabled' => true,
         //     'interval' => 60, // in seconds
         //     'level' => 'debug', // 'debug', 'info', 'notice', 'warning', 'error', 'critical', 'alert', 'emergency'
-        //     'path' => storage_path('logs/deduplicate.log'), // path to store deduplicate log can be null for no log
+        //     'path' => storage_path('logs/deduplicate.log'), // null falls back to storage/logs/deduplication.log
         // ],
         // 'formatter' => null, // Monolog formatter, see README (default: \Monolog\Formatter\HtmlFormatter)
     ],
@@ -78,7 +78,7 @@ return [
         //     'enabled' => true,
         //     'interval' => 60, // in seconds
         //     'level' => 'debug', // 'debug', 'info', 'notice', 'warning', 'error', 'critical', 'alert', 'emergency'
-        //     'path' => storage_path('logs/deduplicate.log'), // path to store deduplicate log can be null for no log
+        //     'path' => storage_path('logs/deduplicate.log'), // null falls back to storage/logs/deduplication.log
         // ],
         // 'formatter' => null, // Monolog formatter, see README (default: \SytxLabs\ErrorLogger\Logging\Handlers\Formatter\DiscordFormatter)
     ],
@@ -92,7 +92,7 @@ return [
         //     'enabled' => true,
         //     'interval' => 60, // in seconds
         //     'level' => 'debug', // 'debug', 'info', 'notice', 'warning', 'error', 'critical', 'alert', 'emergency'
-        //     'path' => storage_path('logs/deduplicate.log'), // path to store deduplicate log can be null for no log
+        //     'path' => storage_path('logs/deduplicate.log'), // null falls back to storage/logs/deduplication.log
         // ],
         // 'formatter' => null, // Monolog formatter, see README (default: \SytxLabs\ErrorLogger\Logging\Handlers\Formatter\IssueFormatter)
     ],
@@ -104,7 +104,7 @@ return [
         //     'enabled' => true,
         //     'interval' => 60, // in seconds
         //     'level' => 'debug', // 'debug', 'info', 'notice', 'warning', 'error', 'critical', 'alert', 'emergency'
-        //     'path' => storage_path('logs/deduplicate.log'), // path to store deduplicate log can be null for no log
+        //     'path' => storage_path('logs/deduplicate.log'), // null falls back to storage/logs/deduplication.log
         // ],
         // 'formatter' => null, // Monolog formatter, see README (default: \SytxLabs\ErrorLogger\Logging\Handlers\Formatter\IssueFormatter)
     ],
@@ -116,7 +116,7 @@ return [
         //     'enabled' => true,
         //     'interval' => 60, // in seconds
         //     'level' => 'debug', // 'debug', 'info', 'notice', 'warning', 'error', 'critical', 'alert', 'emergency'
-        //     'path' => storage_path('logs/deduplicate.log'), // path to store deduplicate log can be null for no log
+        //     'path' => storage_path('logs/deduplicate.log'), // null falls back to storage/logs/deduplication.log
         // ],
         // 'formatter' => null, // Monolog formatter, see README (default: \SytxLabs\ErrorLogger\Logging\Handlers\Formatter\IssueFormatter)
     ],
@@ -128,7 +128,7 @@ return [
         //     'enabled' => true,
         //     'interval' => 60, // in seconds
         //     'level' => 'debug', // 'debug', 'info', 'notice', 'warning', 'error', 'critical', 'alert', 'emergency'
-        //     'path' => storage_path('logs/deduplicate.log'), // path to store deduplicate log can be null for no log
+        //     'path' => storage_path('logs/deduplicate.log'), // null falls back to storage/logs/deduplication.log
         // ],
         // 'formatter' => null, // Monolog formatter, see README (default: \SytxLabs\ErrorLogger\Logging\Handlers\Formatter\IssueFormatter)
     ],
@@ -143,7 +143,7 @@ return [
         //     'enabled' => true,
         //     'interval' => 60, // in seconds
         //     'level' => 'debug', // 'debug', 'info', 'notice', 'warning', 'error', 'critical', 'alert', 'emergency'
-        //     'path' => storage_path('logs/deduplicate.log'), // path to store deduplicate log can be null for no log
+        //     'path' => storage_path('logs/deduplicate.log'), // null falls back to storage/logs/deduplication.log
         // ],
         // no 'formatter' here: the payload is built from the 'format' option above
     ],
@@ -153,7 +153,7 @@ return [
         //     'enabled' => true,
         //     'interval' => 60, // in seconds
         //     'level' => 'debug', // 'debug', 'info', 'notice', 'warning', 'error', 'critical', 'alert', 'emergency'
-        //     'path' => storage_path('logs/deduplicate.log'), // path to store deduplicate log can be null for no log
+        //     'path' => storage_path('logs/deduplicate.log'), // null falls back to storage/logs/deduplication.log
         // ],
         // 'formatter' => null, // Monolog formatter, see README (default: \Monolog\Formatter\LineFormatter)
     ],
@@ -163,7 +163,7 @@ return [
         //     'enabled' => true,
         //     'interval' => 60, // in seconds
         //     'level' => 'debug', // 'debug', 'info', 'notice', 'warning', 'error', 'critical', 'alert', 'emergency'
-        //     'path' => storage_path('logs/deduplicate.log'), // path to store deduplicate log can be null for no log
+        //     'path' => storage_path('logs/deduplicate.log'), // null falls back to storage/logs/deduplication.log
         // ],
         // 'formatter' => null, // Monolog formatter, see README (default: \Monolog\Formatter\LineFormatter)
     ],

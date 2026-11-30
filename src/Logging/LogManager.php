@@ -7,12 +7,14 @@ use Monolog\Level;
 use Psr\Log\InvalidArgumentException;
 use Stringable;
 use SytxLabs\ErrorLogger\Logging\Monolog\ErrorLogHandler;
+use SytxLabs\ErrorLogger\Support\Config;
 use Throwable;
 
 class LogManager extends \Illuminate\Log\LogManager
 {
     /**
      * @param string|Stringable $message
+     * @param array<mixed> $context
      * @param int|null $deduplicate in seconds, or null to use default deduplication time
      */
     public function emergency($message, array $context = [], ?int $deduplicate = null): void
@@ -22,6 +24,7 @@ class LogManager extends \Illuminate\Log\LogManager
 
     /**
      * @param string|Stringable $message
+     * @param array<mixed> $context
      * @param int|null $deduplicate in seconds, or null to use default deduplication time
      */
     public function alert($message, array $context = [], ?int $deduplicate = null): void
@@ -31,6 +34,7 @@ class LogManager extends \Illuminate\Log\LogManager
 
     /**
      * @param string|Stringable $message
+     * @param array<mixed> $context
      * @param int|null $deduplicate in seconds, or null to use default deduplication time
      */
     public function critical($message, array $context = [], ?int $deduplicate = null): void
@@ -40,6 +44,7 @@ class LogManager extends \Illuminate\Log\LogManager
 
     /**
      * @param string|Stringable $message
+     * @param array<mixed> $context
      * @param int|null $deduplicate in seconds, or null to use default deduplication time
      */
     public function error($message, array $context = [], ?int $deduplicate = null): void
@@ -49,6 +54,7 @@ class LogManager extends \Illuminate\Log\LogManager
 
     /**
      * @param string|Stringable $message
+     * @param array<mixed> $context
      * @param int|null $deduplicate in seconds, or null to use default deduplication time
      */
     public function warning($message, array $context = [], ?int $deduplicate = null): void
@@ -58,6 +64,7 @@ class LogManager extends \Illuminate\Log\LogManager
 
     /**
      * @param string|Stringable $message
+     * @param array<mixed> $context
      * @param int|null $deduplicate in seconds, or null to use default deduplication time
      */
     public function notice($message, array $context = [], ?int $deduplicate = null): void
@@ -67,6 +74,7 @@ class LogManager extends \Illuminate\Log\LogManager
 
     /**
      * @param string|Stringable $message
+     * @param array<mixed> $context
      * @param int|null $deduplicate in seconds, or null to use default deduplication time
      */
     public function info($message, array $context = [], ?int $deduplicate = null): void
@@ -76,6 +84,7 @@ class LogManager extends \Illuminate\Log\LogManager
 
     /**
      * @param string|Stringable $message
+     * @param array<mixed> $context
      * @param int|null $deduplicate in seconds, or null to use default deduplication time
      */
     public function debug($message, array $context = [], ?int $deduplicate = null): void
@@ -84,10 +93,8 @@ class LogManager extends \Illuminate\Log\LogManager
     }
 
     /**
-     * Log a message with the given level.
-     *
-     * @param string|int|Level $level
      * @param string|Stringable $message
+     * @param array<mixed> $context
      * @param int|null $deduplicate in seconds, or null to use default deduplication time
      *
      * @throws InvalidArgumentException
@@ -95,8 +102,15 @@ class LogManager extends \Illuminate\Log\LogManager
     public function log($level, $message, array $context = [], ?int $deduplicate = null): void
     {
         try {
-            (new (config('logging.channels.error-log.handler', ErrorLogHandler::class))())
-                ->log(self::toMonologLevel($level), $message, array_merge($this->sharedContext, Log::sharedContext() ?? [], $context), [], null, $deduplicate);
+            if (!$level instanceof Level && !is_int($level) && !is_string($level)) {
+                throw new InvalidArgumentException('Level must be an int, string or ' . Level::class . ', ' . get_debug_type($level) . ' given.');
+            }
+            $handlerClass = Config::string('logging.channels.error-log.handler', ErrorLogHandler::class);
+            $handler = new $handlerClass();
+            if (!$handler instanceof ErrorLogHandler) {
+                throw new InvalidArgumentException('The error-log handler must extend ' . ErrorLogHandler::class . ', ' . $handlerClass . ' given.');
+            }
+            $handler->log(self::toMonologLevel($level), $message, array_merge($this->sharedContext, Log::sharedContext(), $context), [], null, $deduplicate);
         } catch (Throwable $e) {
             tap($this->createEmergencyLogger(), static fn ($logger) => $logger->emergency('Unable to create configured logger. Using emergency logger.', [
                 'exception' => $e,
@@ -119,8 +133,10 @@ class LogManager extends \Illuminate\Log\LogManager
                 return $levelEnum;
             }
             $upper = strtr($level[0], 'dinweca', 'DINWECA') . strtolower(substr($level, 1));
-            if (defined(Level::class.'::'.$upper)) {
-                return constant(Level::class . '::' . $upper);
+            foreach (Level::cases() as $case) {
+                if ($case->name === $upper) {
+                    return $case;
+                }
             }
             throw new InvalidArgumentException('Level "'.$level.'" is not defined, use one of: '.implode(', ', Level::NAMES + Level::VALUES));
         }
